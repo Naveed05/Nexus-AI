@@ -35,3 +35,18 @@ def test_analyze_combines_profile_cleaning_and_eda() -> None:
     assert "cleaning_plan" in result
     assert "cleaning_applied" in result
     assert "eda" in result
+
+@pytest.mark.parametrize(
+    ("dtype", "expected"),
+    [
+        (pl.Int64, True),
+        (pl.UInt32, True),
+        (pl.Float64, True),
+        (pl.Boolean, False),
+        (pl.String, False),
+        (pl.Date, False),
+    ],
+)
+def test_numeric_detection_uses_supported_dtype_api(dtype, expected: bool) -> None:
+    series = pl.Series("value", [], dtype=dtype)
+    assert DataPipeline._is_numeric(series) is expected

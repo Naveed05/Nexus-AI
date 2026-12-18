@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 test("NEXUS browser smoke: workspace, chat, and Data Autopilot", async ({ page }) => {
   const userId = "e2e-" + Date.now();
@@ -59,29 +60,35 @@ test("NEXUS browser smoke: workspace, chat, and Data Autopilot", async ({ page }
   await expect(page.locator(".chat-message.assistant")).toContainText("E2E response delivered successfully.",{timeout:10000});
   await expect(page.locator(".chat-message.assistant")).toContainText("Verified");
 
-  await page.route("**/api/v1/workspaces/*/files", async route => {
-    await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify([{filename:"e2e-dataset.csv",dataset_id:"11111111-1111-1111-1111-111111111111",size_bytes:1234}])});
-  });
-  await page.route("**/api/v1/datasets/11111111-1111-1111-1111-111111111111/intelligence/profile", async route => {
-    await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({rows:11,columns:3,duplicate_rows:0,memory_estimate_bytes:512,column_profiles:[{name:"age",dtype:"Int64",null_count:0,null_ratio:0,unique_count:11},{name:"income",dtype:"Int64",null_count:0,null_ratio:0,unique_count:11},{name:"churn",dtype:"Int64",null_count:0,null_ratio:0,unique_count:2}],quality:{null_columns:[],constant_columns:[],quality_flags:{}}})});
-  });
-  await page.route("**/api/v1/datasets/11111111-1111-1111-1111-111111111111/intelligence/analyze", async route => {
-    await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({result:{problem:{type:"classification",confidence:0.8},cleaning_plan:[],recommendations:["Establish a baseline model for target 'churn'."],correlations:[{feature_a:"age",feature_b:"income",correlation:1}],eda:{numeric:{age:{median:24,outlier_count_iqr:0,min:20,max:29}}}}})});
-  });
-  await page.route("**/api/v1/datasets/11111111-1111-1111-1111-111111111111/intelligence/baseline", async route => {
-    await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({result:{model:"logistic_regression",train_rows:8,test_rows:3,metrics:{accuracy:0.667}}})});
-  });
+  // Upload real data through the UI; no dataset or analysis API stubs.
+  await page.locator("[data-nav='workspace']").click();
+  const csv=await readFile(new URL("../../../examples/customer_churn_demo.csv",import.meta.url));
+  await page.locator("#file-input").setInputFiles({name:"e2e-dataset.csv",mimeType:"text/csv",buffer:Buffer.from(csv)});
+  await expect(page.locator("#file-list")).toContainText("e2e-dataset.csv");
+  await expect(page.locator("#file-list")).toContainText("Dataset ready");
 
   await page.locator("[data-nav='data-lab']").click();
   await expect(page).toHaveURL(/#data-lab/);
-  await expect(page.locator("#data-lab-dataset")).toHaveValue("11111111-1111-1111-1111-111111111111");
+  await expect(page.locator("#data-lab-dataset option:checked")).toHaveText("e2e-dataset.csv");
+  await expect(page.locator("#data-lab-target option[value=churn]")).toHaveCount(1);
   await page.locator("#data-lab-target").selectOption("churn");
+  await expect(page.locator("#data-lab-results")).toBeHidden();
   await page.locator("#data-autopilot-run").click();
-  await expect(page.locator("#dl-quality")).toHaveText("100/100");
+  await expect(page.locator("#dl-rows")).toHaveText("41");
+  await expect(page.locator("#dl-columns")).toHaveText("4");
+  await expect(page.locator("#dl-quality")).toHaveText("95/100");
   await expect(page.locator("#dl-problem")).toHaveText("classification");
   await expect(page.locator("#dl-model-badge")).toHaveText("Benchmarked");
   await expect(page.locator("#dl-trace li")).toHaveCount(6);
   await expect(page.locator("#data-lab-status")).toContainText("Data Autopilot complete");
+
+  // If the optional baseline fails, keep real EDA and report the partial outcome.
+  await page.route("**/api/v1/datasets/*/intelligence/baseline",route=>route.fulfill({status:422,contentType:"application/json",body:JSON.stringify({detail:"Baseline unavailable in this test"})}));
+  await page.locator("#data-autopilot-run").click();
+  await expect(page.locator("#data-lab-status")).toContainText("Analysis complete; baseline could not be trained");
+  await expect(page.locator("#dl-model-badge")).toHaveText("Not run");
+  await expect(page.locator("#dl-trace")).toContainText("Baseline training failed");
+  await expect(page.locator("#dl-rows")).toHaveText("41");
 
   await page.locator("[data-nav='evaluation']").click();
   await expect(page).toHaveURL(/#evaluation/);

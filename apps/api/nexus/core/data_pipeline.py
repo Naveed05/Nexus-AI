@@ -126,7 +126,7 @@ class DataPipeline:
 
     @staticmethod
     def _is_numeric(series: pl.Series) -> bool:
-        return series.dtype in pl.NUMERIC_DTYPES
+        return series.dtype.is_numeric()
 
     @staticmethod
     def _iqr_outliers(series: pl.Series) -> int:
