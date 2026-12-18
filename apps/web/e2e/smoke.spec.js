@@ -62,7 +62,7 @@ test("NEXUS browser smoke: workspace, chat, and Data Autopilot", async ({ page }
 
   // Upload real data through the UI; no dataset or analysis API stubs.
   await page.locator("[data-nav='workspace']").click();
-  const csv=await readFile(new URL("../../../examples/customer_churn_demo.csv",import.meta.url));
+  const csv=await readFile("../../examples/customer_churn_demo.csv");
   await page.locator("#file-input").setInputFiles({name:"e2e-dataset.csv",mimeType:"text/csv",buffer:Buffer.from(csv)});
   await expect(page.locator("#file-list")).toContainText("e2e-dataset.csv");
   await expect(page.locator("#file-list")).toContainText("Dataset ready");
