@@ -4,6 +4,18 @@
 
 NEXUS is a production-minded AI system designed to combine frontier models, specialized intelligence, tools, retrieval, workspace context, secure execution, verification, and reproducible artifacts into one task-oriented platform.
 
+## Try NEXUS locally
+
+```bash
+docker compose up --build -d
+```
+
+Open [http://localhost:8000](http://localhost:8000), create a workspace, and connect your own AI provider in Settings. The deterministic Data Lab can analyze the included [synthetic customer churn sample](examples/customer_churn_demo.csv) without a model-provider key.
+
+- [Live demonstration and recording guide](docs/LINKEDIN_DEMO.md)
+- [Deployment and operational checks](DEPLOYMENT.md)
+- [GitHub Actions](https://github.com/Naveed05/Nexus-AI/actions)
+
 ## Why NEXUS exists
 
 Most AI applications stop at generating an answer. NEXUS is designed around a stronger contract:

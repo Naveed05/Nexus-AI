@@ -7,6 +7,7 @@ on:
       - "apps/web/**"
       - "apps/api/**"
       - "requirements.txt"
+      - "examples/customer_churn_demo.csv"
       - ".github/workflows/browser-e2e.yml"
   push:
     branches: [main]
@@ -14,11 +15,12 @@ on:
       - "apps/web/**"
       - "apps/api/**"
       - "requirements.txt"
+      - "examples/customer_churn_demo.csv"
       - ".github/workflows/browser-e2e.yml"
 
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,19 +38,7 @@ jobs:
           set -e
           workspace_json=$(curl --fail --silent --show-error -X POST -H "Content-Type: application/json" -H "X-User-Id: e2e-ci" -d '{"name":"CI Data Lab"}' http://127.0.0.1:8000/api/v1/workspaces)
           workspace_id=$(python -c 'import json,sys; print(json.load(sys.stdin)["workspace_id"])' <<< "$workspace_json")
-          cat >/tmp/e2e-dataset.csv <<'EOF'
-          age,income,churn
-          20,100,0
-          21,110,0
-          22,120,0
-          23,130,1
-          24,140,1
-          25,150,1
-          26,160,1
-          27,170,0
-          28,180,0
-          29,190,1
-          EOF
+          cp examples/customer_churn_demo.csv /tmp/e2e-dataset.csv
           curl --fail --silent --show-error -X POST -H "X-User-Id: e2e-ci" -F "file=@/tmp/e2e-dataset.csv;type=text/csv" "http://127.0.0.1:8000/api/v1/workspaces/$workspace_id/files" >/tmp/upload.json
           cat /tmp/upload.json
           python - <<'PY'
@@ -66,7 +56,10 @@ jobs:
           profile=json.load(open("/tmp/profile.json"))
           analysis=json.load(open("/tmp/analysis.json"))
           baseline=json.load(open("/tmp/baseline.json"))
-          assert profile["result"]["rows"] == 10, profile
+          assert profile["result"]["rows"] == 41, profile
+          assert profile["result"]["columns"] == 4, profile
+          assert profile["result"]["duplicate_rows"] == 1, profile
+          assert len(profile["result"]["quality"]["null_columns"]) == 1, profile
           result=analysis["result"]
           assert result["problem"]["type"] == "classification", result
           assert baseline["result"]["metrics"], baseline
