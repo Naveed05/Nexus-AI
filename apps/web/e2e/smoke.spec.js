@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
-test("NEXUS browser smoke: workspace, chat, and Data Autopilot", async ({ page }) => {
+test("NEXUS browser smoke: workspace, chat, and Data Autopilot", async ({ page },testInfo) => {
   const userId = "e2e-" + Date.now();
   await page.addInitScript((id) => localStorage.setItem("nexus-user-id", id), userId);
 
@@ -17,6 +17,18 @@ test("NEXUS browser smoke: workspace, chat, and Data Autopilot", async ({ page }
   });
   await page.route("**/api/v1/jobs/00000000-0000-0000-0000-000000000001/stream", async route => {
     await route.fulfill({status:200,headers:{"Content-Type":"text/event-stream","Cache-Control":"no-cache"},body:"event: job\ndata: "+JSON.stringify({job_id:"00000000-0000-0000-0000-000000000001",status:"completed",retries:0,max_retries:3,result:{output:"E2E response delivered successfully.",model:"groq/test-model",verification_passed:true,tool_calls:0,grounding_score:1}})+"\n\n"});
+  });
+
+  // Paid provider output is mocked. The API unit test independently verifies
+  // real authorized tool start/end events, source previews, and job ownership.
+  await page.route("**/api/v1/jobs/00000000-0000-0000-0000-000000000001/activity", async route => {
+    const timestamp=new Date().toISOString();
+    await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({
+      status:"completed",event_count:2,events:[
+        {event_id:"e2e-tool-start",event_type:"tool_started",timestamp,message:"Running calculator.",data:{tool_name:"calculator",call:"calculator(expression='14*3')",source:"def calculator(expression):\n    return evaluate(expression)",inputs_omitted:false}},
+        {event_id:"e2e-tool-finish",event_type:"tool_finished",timestamp,message:"calculator completed.",data:{tool_name:"calculator",success:true,duration_ms:12}}
+      ]
+    })});
   });
 
   await page.route("**/api/v1/models/arena", async route => {
@@ -46,6 +58,14 @@ test("NEXUS browser smoke: workspace, chat, and Data Autopilot", async ({ page }
   await page.goto("/");
   await expect(page.locator("#connection-status")).toHaveText("Operational",{timeout:15000});
   await expect(page.locator("#chat-provider-pill")).toHaveText("Provider: GROQ");
+  await expect(page.locator("#page-title")).toHaveText("AI Chat");
+  await expect(page.locator("html")).toHaveClass(/light/);
+  await expect(page.locator(".workbench-nav > a[data-nav]")).toHaveCount(5);
+  await expect(page.locator("#advanced-navigation")).not.toHaveAttribute("open","");
+  await expect(page.locator("#overview .metric-grid")).toHaveCount(0);
+  await expect(page.locator("#activity-panel")).toBeVisible();
+  await expect(page.locator("#activity-list")).toContainText("No task running");
+  await testInfo.attach("Workbench home",{body:await page.screenshot({fullPage:true}),contentType:"image/png"});
 
   // The API preflight also creates a workspace, so select the unique name
   // rather than relying on the number or order of options in a shared runtime.
@@ -63,6 +83,16 @@ test("NEXUS browser smoke: workspace, chat, and Data Autopilot", async ({ page }
   await page.locator("#execute-btn").click();
   await expect(page.locator(".chat-message.assistant")).toContainText("E2E response delivered successfully.",{timeout:10000});
   await expect(page.locator(".chat-message.assistant")).toContainText("Verified");
+  await expect(page.locator("#activity-list")).toContainText("Running calculator.");
+  await expect(page.locator("#activity-call")).toHaveText("calculator(expression='14*3')");
+  await page.locator("#activity-source-details summary").click();
+  await expect(page.locator("#activity-source")).toContainText("def calculator");
+  await testInfo.attach("Live execution code",{body:await page.screenshot({fullPage:true}),contentType:"image/png"});
+  await page.locator("#activity-toggle").click();
+  await expect(page.locator("#activity-panel")).toBeHidden();
+  await page.locator("#activity-toggle").click();
+  await expect(page.locator("#activity-panel")).toBeVisible();
+  await expect(page.locator("#execute-btn")).toBeEnabled();
 
   // Upload real data through the UI; no dataset or analysis API stubs.
   await page.locator("[data-nav='workspace']").click();
@@ -85,6 +115,11 @@ test("NEXUS browser smoke: workspace, chat, and Data Autopilot", async ({ page }
   await expect(page.locator("#dl-model-badge")).toHaveText("Benchmarked");
   await expect(page.locator("#dl-trace li")).toHaveCount(6);
   await expect(page.locator("#data-lab-status")).toContainText("Data Autopilot complete");
+  await expect(page.locator("#data-lab-execution")).toBeVisible();
+  await page.locator("#data-lab-execution > summary").click();
+  await expect(page.locator("#data-lab-code-list")).toContainText("self.pipeline.analyze(frame, target=target)");
+  await expect(page.locator("#data-lab-code-list")).toContainText("self.ml.baseline(frame, target)");
+  await testInfo.attach("Data Lab",{body:await page.screenshot({fullPage:true}),contentType:"image/png"});
 
   // If the optional baseline fails, keep real EDA and report the partial outcome.
   await page.route("**/api/v1/datasets/*/intelligence/baseline",route=>route.fulfill({status:422,contentType:"application/json",body:JSON.stringify({detail:"Baseline unavailable in this test"})}));
@@ -94,6 +129,7 @@ test("NEXUS browser smoke: workspace, chat, and Data Autopilot", async ({ page }
   await expect(page.locator("#dl-trace")).toContainText("Baseline training failed");
   await expect(page.locator("#dl-rows")).toHaveText("41");
 
+  await page.locator("#advanced-navigation summary").click();
   await page.locator("[data-nav='evaluation']").click();
   await expect(page).toHaveURL(/#evaluation/);
   await expect(page.locator("#model-arena-list")).toContainText("NEMOTRON");
@@ -103,4 +139,10 @@ test("NEXUS browser smoke: workspace, chat, and Data Autopilot", async ({ page }
   await page.locator("#model-arena-run").click();
   await expect(page.locator("#model-arena-results")).toContainText("Evidence-backed benchmark response");
   await expect(page.locator("#model-arena-run-status")).toContainText("1 completed");
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/#overview");
+  await expect(page.locator("#page-title")).toHaveText("AI Chat");
+  await expect(page.locator("#mobile-menu")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
+  await testInfo.attach("Mobile workbench",{body:await page.screenshot({fullPage:true}),contentType:"image/png"});
 });

@@ -19,6 +19,8 @@ class EventType(str, Enum):
     TOOL_SELECTED = "tool_selected"
     TOOL_AUTHORIZATION = "tool_authorization"
     TOOL_CALLED = "tool_called"
+    TOOL_STARTED = "tool_started"
+    TOOL_FINISHED = "tool_finished"
     STEP_FAILED = "step_failed"
     RETRY_SCHEDULED = "retry_scheduled"
     EXECUTION_RECOVERED = "execution_recovered"

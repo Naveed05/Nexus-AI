@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
+from .activity import operation_preview
 from .data_engine import DataIntelligenceEngine
 from .data_pipeline import DataPipeline
 from .dataset_workspace import DatasetWorkspace
@@ -55,15 +56,24 @@ class DataScienceIntelligence:
             "column_profiles": [vars(column) for column in profile.column_profiles],
             "quality": self.engine.quality_report(frame),
         }
-        return self._save(dataset_id, "profile", result)
+        response = self._save(dataset_id, "profile", result)
+        response["execution"] = [
+            operation_preview(self.engine.profile, "self.engine.profile(frame)"),
+            operation_preview(self.engine.quality_report, "self.engine.quality_report(frame)"),
+        ]
+        return response
 
     def analyze(self, dataset_id: UUID, target: str | None = None) -> dict[str, Any]:
         frame = self.datasets.load(dataset_id)
-        return self._save(dataset_id, "analysis", self.pipeline.analyze(frame, target=target), target)
+        response = self._save(dataset_id, "analysis", self.pipeline.analyze(frame, target=target), target)
+        response["execution"] = [operation_preview(self.pipeline.analyze, "self.pipeline.analyze(frame, target=target)")]
+        return response
 
     def baseline(self, dataset_id: UUID, target: str) -> dict[str, Any]:
         frame = self.datasets.load(dataset_id)
-        return self._save(dataset_id, "baseline_ml", self.ml.baseline(frame, target), target)
+        response = self._save(dataset_id, "baseline_ml", self.ml.baseline(frame, target), target)
+        response["execution"] = [operation_preview(self.ml.baseline, "self.ml.baseline(frame, target)")]
+        return response
 
     def history(self, dataset_id: UUID, limit: int = 50) -> list[dict[str, Any]]:
         if not 1 <= limit <= 200:

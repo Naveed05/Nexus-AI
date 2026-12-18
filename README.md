@@ -16,6 +16,12 @@ Open [http://localhost:8000](http://localhost:8000), create a workspace, and con
 - [Deployment and operational checks](DEPLOYMENT.md)
 - [GitHub Actions](https://github.com/Naveed05/Nexus-AI/actions)
 
+## Focused workbench
+
+The default light interface centers on **AI Chat**, **Data Lab**, **Workspace**, and **Run History**. Settings manages provider configuration. Operational dashboards, orchestration, model evaluation, and other developer utilities remain available under **Advanced tools**, out of day-to-day navigation.
+
+The execution activity panel displays recorded lifecycle events and actual authorized registry tool calls. Select a tool invocation to inspect its call and, when available, the bounded source of its shipped Python implementation. It does not expose private model reasoning, credentials, raw workspace data, or arbitrary terminal execution. Data Lab also returns the actual analysis routines invoked for each successful profile, analysis, and baseline step. The panel updates through task-scoped polling; it is not a line-by-line debugger.
+
 ## Why NEXUS exists
 
 Most AI applications stop at generating an answer. NEXUS is designed around a stronger contract:

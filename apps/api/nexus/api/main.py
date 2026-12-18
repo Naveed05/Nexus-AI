@@ -45,6 +45,7 @@ from nexus.core.governance import GovernanceStore, GovernanceError, governance_p
 from nexus.core.production_release import build_release_manifest, readiness_payload as production_readiness_payload, release_payload
 from nexus.core.resilience import BackupError, backup_payload, create_backup, list_backups, verify_backup
 from nexus.core.events import event_store
+from nexus.core.activity import job_activity_task_id, public_activity
 from nexus.core.schemas import ExecutionResponse, ResearchRequest, ResearchResponse, TaskCreate, TaskResponse, WorkflowCreate, AgentWorkflowCreate
 from nexus.core.task import Task
 from nexus.core.tool_execution import tool_executor
@@ -383,7 +384,9 @@ def _execute_durable_job(job) -> dict:
         workspace_id=job.workspace_id,
         risk_level=job.risk_level,
     )
-    task = _build_task(payload)
+    task = _build_task(payload).model_copy(
+        update={"task_id": job_activity_task_id(job.job_id, job.retries)}
+    )
     run, result = production_runtime.start(
         task,
         idempotency_key=f"job:{job.job_id}",
@@ -1171,6 +1174,33 @@ def retry_job(job_id: UUID) -> dict:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/jobs/{job_id}/activity")
+def get_job_activity(job_id: UUID, x_user_id: str = Header(default="local-user", alias="X-User-Id")) -> dict:
+    try:
+        job = job_manager.get(job_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Unknown job") from exc
+    if job.owner_id != (x_user_id.strip() or "local-user"):
+        raise HTTPException(status_code=404, detail="Unknown job")
+
+    # Completed jobs recorded before activity support still have their original task_id.
+    task_id = job_activity_task_id(job.job_id, job.retries)
+    result_task_id = (job.result or {}).get("task_id") if job.terminal else None
+    if result_task_id:
+        try:
+            task_id = UUID(result_task_id)
+        except (ValueError, TypeError, AttributeError):
+            pass
+    records = event_store.task_timeline(task_id, limit=5000)
+    return {
+        "job_id": str(job.job_id),
+        "status": job.status.value,
+        "attempt": job.retries + 1,
+        "events": public_activity(records),
+        "event_count": len(records),
+    }
 
 
 @app.get("/api/v1/jobs/{job_id}/stream")

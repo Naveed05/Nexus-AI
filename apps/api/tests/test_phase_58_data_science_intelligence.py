@@ -15,6 +15,9 @@ def test_data_science_profile_analysis_and_history_are_durable(tmp_path: Path) -
 
     assert profile["analysis_type"] == "profile"
     assert profile["result"]["rows"] == 5
+    assert profile["execution"][0]["call"] == "self.engine.profile(frame)"
+    assert "def profile(" in profile["execution"][0]["source"]
+    assert analysis["execution"][0]["call"] == "self.pipeline.analyze(frame, target=target)"
     assert analysis["analysis_type"] == "analysis"
     assert analysis["result"]["cleaned_shape"]["rows"] == 5
     assert len(history) == 2
