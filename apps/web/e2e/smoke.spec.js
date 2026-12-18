@@ -47,10 +47,14 @@ test("NEXUS browser smoke: workspace, chat, and Data Autopilot", async ({ page }
   await expect(page.locator("#connection-status")).toHaveText("Operational",{timeout:15000});
   await expect(page.locator("#chat-provider-pill")).toHaveText("Provider: GROQ");
 
-  page.once("dialog",async d=>await d.accept("E2E Workspace"));
+  // The API preflight also creates a workspace, so select the unique name
+  // rather than relying on the number or order of options in a shared runtime.
+  const workspaceName="E2E Workspace "+userId;
+  page.once("dialog",async d=>await d.accept(workspaceName));
   await page.locator("#new-workspace-btn").click();
-  await expect(page.locator("#workspace-select option")).toHaveCount(2,{timeout:10000});
-  await page.locator("#workspace-select").selectOption({index:1});
+  await expect(page.locator("#workspace-select option",{hasText:workspaceName})).toHaveCount(1,{timeout:10000});
+  await page.locator("#workspace-select").selectOption({label:workspaceName});
+  await expect(page.locator("#workspace-select option:checked")).toHaveText(workspaceName);
   await page.locator("#chat-attach-btn").click();
   await expect(page).toHaveURL(/#workspace/);
   await page.locator("[data-nav='overview']").click();
