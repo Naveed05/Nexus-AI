@@ -65,7 +65,9 @@ test("NEXUS browser smoke: workspace, chat, and Data Autopilot", async ({ page }
   await expect(page.locator("#overview .metric-grid")).toHaveCount(0);
   await expect(page.locator("#activity-panel")).toBeVisible();
   await expect(page.locator("#activity-list")).toContainText("No task running");
-  await testInfo.attach("Workbench home",{body:await page.screenshot({fullPage:true}),contentType:"image/png"});
+  await expect(page.locator("#boot-screen")).toBeHidden();
+  await expect(page.locator(".skip-link")).toHaveCSS("opacity","0");
+  await testInfo.attach("Workbench home",{body:await page.screenshot({fullPage:true,animations:"disabled"}),contentType:"image/png"});
 
   // The API preflight also creates a workspace, so select the unique name
   // rather than relying on the number or order of options in a shared runtime.
@@ -87,7 +89,8 @@ test("NEXUS browser smoke: workspace, chat, and Data Autopilot", async ({ page }
   await expect(page.locator("#activity-call")).toHaveText("calculator(expression='14*3')");
   await page.locator("#activity-source-details summary").click();
   await expect(page.locator("#activity-source")).toContainText("def calculator");
-  await testInfo.attach("Live execution code",{body:await page.screenshot({fullPage:true}),contentType:"image/png"});
+  await expect(page.locator(".toast-stack .toast")).toHaveCount(0);
+  await testInfo.attach("Live execution code",{body:await page.screenshot({fullPage:true,animations:"disabled"}),contentType:"image/png"});
   await page.locator("#activity-toggle").click();
   await expect(page.locator("#activity-panel")).toBeHidden();
   await page.locator("#activity-toggle").click();
@@ -119,7 +122,8 @@ test("NEXUS browser smoke: workspace, chat, and Data Autopilot", async ({ page }
   await page.locator("#data-lab-execution > summary").click();
   await expect(page.locator("#data-lab-code-list")).toContainText("self.pipeline.analyze(frame, target=target)");
   await expect(page.locator("#data-lab-code-list")).toContainText("self.ml.baseline(frame, target)");
-  await testInfo.attach("Data Lab",{body:await page.screenshot({fullPage:true}),contentType:"image/png"});
+  await expect(page.locator(".toast-stack .toast")).toHaveCount(0);
+  await testInfo.attach("Data Lab",{body:await page.screenshot({fullPage:true,animations:"disabled"}),contentType:"image/png"});
 
   // If the optional baseline fails, keep real EDA and report the partial outcome.
   await page.route("**/api/v1/datasets/*/intelligence/baseline",route=>route.fulfill({status:422,contentType:"application/json",body:JSON.stringify({detail:"Baseline unavailable in this test"})}));
@@ -143,6 +147,12 @@ test("NEXUS browser smoke: workspace, chat, and Data Autopilot", async ({ page }
   await page.goto("/#overview");
   await expect(page.locator("#page-title")).toHaveText("AI Chat");
   await expect(page.locator("#mobile-menu")).toBeVisible();
+  await expect(page.locator("#sidebar")).toBeHidden();
+  await page.locator("#mobile-menu").click();
+  await expect(page.locator("#sidebar")).toBeVisible();
+  await page.locator("#mobile-close").click();
+  await expect(page.locator("#sidebar")).toBeHidden();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
-  await testInfo.attach("Mobile workbench",{body:await page.screenshot({fullPage:true}),contentType:"image/png"});
+  await expect(page.locator(".toast-stack .toast")).toHaveCount(0);
+  await testInfo.attach("Mobile workbench",{body:await page.screenshot({fullPage:true,animations:"disabled"}),contentType:"image/png"});
 });
