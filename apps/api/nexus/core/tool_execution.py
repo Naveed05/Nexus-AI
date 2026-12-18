@@ -6,8 +6,12 @@ import signal
 import threading
 import time
 import inspect
+import logging
+from uuid import uuid4
 from typing import Any, Callable, Mapping
 
+from nexus.core.activity import tool_preview
+from nexus.core.events import EventType, ExecutionEvent
 from nexus.core.approvals import Approval, ApprovalError
 from nexus.core.control_ledger import ControlLedger
 from nexus.core.permissions import PermissionDecision, PermissionPolicy
@@ -290,19 +294,29 @@ class ToolExecutor:
                 duration_ms=(time.perf_counter() - started) * 1000,
             )
 
+        if tool.sandbox_required and self._sandbox_runner is None:
+            error = "sandbox-required tool cannot execute without a sandbox runner"
+            self._audit(tool.name, PermissionDecision.DENY, error)
+            self._health.record_failure(tool.name, error)
+            return ToolExecutionResult(
+                tool.name, False, error=error, permission=PermissionDecision.DENY,
+                duration_ms=(time.perf_counter() - started) * 1000,
+            )
+
+        call_id = str(uuid4())
+        trace_started = time.perf_counter()
+        success = False
+        # Emit only after argument validation, health, permission and sandbox checks.
+        # The view never receives arbitrary user content or raw tool output.
+        try:
+            ExecutionEvent(
+                EventType.TOOL_STARTED, task.task_id, f"Running {tool.name}.",
+                {"tool_name": tool.name, "call_id": call_id, **tool_preview(tool, kwargs)},
+            )
+        except Exception:
+            logging.getLogger(__name__).warning("Could not record tool start activity")
         try:
             if tool.sandbox_required:
-                if self._sandbox_runner is None:
-                    error = "sandbox-required tool cannot execute without a sandbox runner"
-                    self._audit(tool.name, PermissionDecision.DENY, error)
-                    self._health.record_failure(tool.name, error)
-                    return ToolExecutionResult(
-                        tool.name,
-                        False,
-                        error=error,
-                        permission=PermissionDecision.DENY,
-                        duration_ms=(time.perf_counter() - started) * 1000,
-                    )
                 output = self._sandbox_runner(tool, kwargs)
             else:
                 output = self._run_with_timeout(tool, kwargs)
@@ -325,6 +339,7 @@ class ToolExecutor:
                 )
             self._health.record_success(tool.name)
             self._audit(tool.name, PermissionDecision.ALLOW, "tool execution completed")
+            success = True
             return ToolExecutionResult(
                 tool.name,
                 True,
@@ -342,6 +357,16 @@ class ToolExecutor:
                 permission=decision,
                 duration_ms=(time.perf_counter() - started) * 1000,
             )
+        finally:
+            try:
+                ExecutionEvent(
+                    EventType.TOOL_FINISHED, task.task_id,
+                    f"{tool.name} {'completed' if success else 'failed'}.",
+                    {"tool_name": tool.name, "call_id": call_id, "success": success,
+                     "duration_ms": round((time.perf_counter() - trace_started) * 1000, 2)},
+                )
+            except Exception:
+                logging.getLogger(__name__).warning("Could not record tool completion activity")
 
 
 tool_executor = ToolExecutor()

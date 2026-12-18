@@ -27,4 +27,4 @@ const render=async()=>{
    }catch(e){console.error(e)}
   });
  }catch(e){const el=document.getElementById("agent-wf-summary");if(el)el.textContent="Orchestration service unavailable"}};
-document.addEventListener("DOMContentLoaded",()=>{document.getElementById("agent-wf-refresh")?.addEventListener("click",render);render();setInterval(render,5000)});
+document.addEventListener("DOMContentLoaded",()=>{document.getElementById("agent-wf-refresh")?.addEventListener("click",render);const visible=()=>{if(document.getElementById("agent-orchestration")?.classList.contains("active"))render()};visible();window.addEventListener("hashchange",visible);setInterval(visible,5000)});

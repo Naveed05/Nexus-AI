@@ -19,3 +19,11 @@ def test_frontend_assets_are_served() -> None:
     assert "api/v1/production/health" in script.text
     assert styles.status_code == 200
     assert ".workspace-grid" in styles.text
+
+def test_workbench_exposes_focused_navigation_and_activity() -> None:
+    response = client.get("/")
+    assert 'id="activity-panel"' in response.text
+    assert 'id="activity-call"' in response.text
+    assert 'id="advanced-navigation"' in response.text
+    assert 'href="/web/workbench.css"' in response.text
+    assert client.get("/web/workbench.css").status_code == 200

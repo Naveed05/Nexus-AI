@@ -6,6 +6,16 @@ const dl$=id=>document.getElementById(id);
 const dlEsc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
 const dlState={datasets:[],inventoryRequest:0,targetRequest:0,running:false};
 const dlResult=response=>response.result??response;
+function dlClearCode(){dl$("data-lab-execution").hidden=true;dl$("data-lab-code-list").replaceChildren()}
+function dlExecutionStatus(message){const panel=dl$("data-lab-execution");panel.hidden=false;dl$("data-lab-execution-status").textContent=message}
+function dlAppendExecution(response){
+  for(const operation of response.execution||[]){
+    const card=document.createElement("div"),call=document.createElement("pre");
+    call.textContent=operation.call;card.appendChild(call);
+    if(operation.source){const details=document.createElement("details"),summary=document.createElement("summary"),source=document.createElement("pre");summary.textContent="View Python implementation";source.textContent=operation.source;details.append(summary,source);card.appendChild(details)}
+    dl$("data-lab-code-list").appendChild(card);
+  }
+}
 function dlStatus(message,tone="neutral"){const n=dl$("data-lab-status");if(n){n.textContent=message;n.dataset.tone=tone}}
 function dlList(id,items,empty="No evidence available."){const h=dl$(id);if(!h)return;if(!items.length){h.innerHTML='<div class="empty">'+dlEsc(empty)+"</div>";return}h.innerHTML=items.map(x=>'<div class="data-lab-item">'+x+"</div>").join("")}
 async function dlLoadTargets(datasetId, previousTarget=""){
@@ -33,6 +43,7 @@ async function dlLoadDatasets(){
   select.innerHTML='<option value="">Select a workspace dataset</option>';
   dlState.datasets=[];
   dl$("data-lab-results").hidden=true;
+  dlClearCode();
   select.disabled=true;
   dl$("data-autopilot-run").disabled=true;
   await dlLoadTargets("");
@@ -91,27 +102,36 @@ async function dlRun(){
   btn.disabled=true;select.disabled=true;targetSelect.disabled=true;
   btn.textContent="Analyzing evidence…";
   dl$("data-lab-results").hidden=true;
+  dlClearCode();dlExecutionStatus("Profiling dataset…");
   dlStatus("Running deterministic profiling, cleaning, EDA and signal detection…");
   try{
     const path="/api/v1/datasets/"+encodeURIComponent(id)+"/intelligence/";
-    const profile=dlResult(await apiDL.get(path+"profile"));
-    const analysis=dlResult(await apiDL.post(path+"analyze",target?{target}:{}));
+    const profileResponse=await apiDL.get(path+"profile");
+    if(!stillCurrent())return;
+    dlAppendExecution(profileResponse);dlExecutionStatus("Analyzing dataset…");
+    const profile=dlResult(profileResponse);
+    const analysisResponse=await apiDL.post(path+"analyze",target?{target}:{});
+    if(!stillCurrent())return;
+    dlAppendExecution(analysisResponse);
+    const analysis=dlResult(analysisResponse);
     if(!stillCurrent())return;
     let baseline=null,baselineError=null;
     if(target){
       dlStatus("Evidence collected. Benchmarking the transparent baseline model…");
-      try{baseline=dlResult(await apiDL.post(path+"baseline",{target}))}
+      dlExecutionStatus("Training baseline…");
+      try{const response=await apiDL.post(path+"baseline",{target});if(stillCurrent())dlAppendExecution(response);baseline=dlResult(response)}
       catch(e){baselineError=e}
     }
     if(!stillCurrent())return;
     dlRender(profile,analysis,baseline,target,Boolean(baselineError));
+    dlExecutionStatus(baselineError?"Analysis finished; baseline failed":"Completed server operations");
     if(baselineError){
       dlStatus("Analysis complete; baseline could not be trained. "+baselineError.message,"warning");
     }else{
       dlStatus("Data Autopilot complete — insights come from the registered dataset and deterministic analysis services.","ok");
     }
   }catch(e){
-    if(stillCurrent()){dlStatus("Autopilot failed: "+e.message,"error");dl$("data-lab-results").hidden=true}
+    if(stillCurrent()){dlStatus("Autopilot failed: "+e.message,"error");dlExecutionStatus("Execution failed");dl$("data-lab-results").hidden=true}
   }finally{
     dlState.running=false;
     select.disabled=false;targetSelect.disabled=false;
@@ -123,14 +143,14 @@ function dlBind(){
   const select=dl$("data-lab-dataset"),btn=dl$("data-autopilot-run");
   btn?.addEventListener("click",dlRun);
   select?.addEventListener("change",async e=>{
-    dl$("data-lab-results").hidden=true;
+    dl$("data-lab-results").hidden=true;dlClearCode();
     btn.disabled=true;
     dlStatus(e.target.value?"Loading dataset columns…":"Select a workspace dataset.");
     await dlLoadTargets(e.target.value);
     if(select.value)dlStatus("Choose a target for baseline ML, or run descriptive analysis.");
     btn.disabled=dlState.running||!select.value;
   });
-  dl$("data-lab-target")?.addEventListener("change",()=>{dl$("data-lab-results").hidden=true;dlStatus("Target changed. Run Data Autopilot to update the results.")});
+  dl$("data-lab-target")?.addEventListener("change",()=>{dl$("data-lab-results").hidden=true;dlClearCode();dlStatus("Target changed. Run Data Autopilot to update the results.")});
   dl$("workspace-select")?.addEventListener("change",dlLoadDatasets);
   document.querySelector('[data-nav="data-lab"]')?.addEventListener("click",()=>setTimeout(dlLoadDatasets,0));
   dlLoadDatasets();

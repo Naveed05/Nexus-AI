@@ -1,11 +1,13 @@
 const $=id=>document.getElementById(id);
 const api={async get(path,headers={}){const r=await fetch(path,{headers:{Accept:"application/json","X-Nexus-User-ID":LOCAL_USER_ID,"X-User-Id":LOCAL_USER_ID,...headers}});if(!r.ok)throw new Error(await r.text());return r.json()},async post(path,body,headers={}){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json","X-Nexus-User-ID":LOCAL_USER_ID,"X-User-Id":LOCAL_USER_ID,...headers},body:JSON.stringify(body)});if(!r.ok)throw new Error(await r.text());return r.json()},async put(path,body,headers={}){const r=await fetch(path,{method:"PUT",headers:{"Content-Type":"application/json","X-Nexus-User-ID":LOCAL_USER_ID,"X-User-Id":LOCAL_USER_ID,...headers},body:JSON.stringify(body)});if(!r.ok)throw new Error(await r.text());return r.json()},async del(path,headers={}){const r=await fetch(path,{method:"DELETE",headers:{"X-Nexus-User-ID":LOCAL_USER_ID,"X-User-Id":LOCAL_USER_ID,...headers}});if(!r.ok&&r.status!==204)throw new Error(await r.text());return true}};
 const LOCAL_USER_ID=localStorage.getItem("nexus-user-id")||("local-"+crypto.randomUUID());localStorage.setItem("nexus-user-id",LOCAL_USER_ID);
-const state={runs:[],agents:[],workspace:null,theme:localStorage.getItem("nexus-theme")||"light",runFilter:"",providerConfigured:false,provider:null,providers:[]};let deferredInstallPrompt=null;
+const state={runs:[],agents:[],workspace:null,theme:localStorage.getItem("nexus-workbench-theme")||"light",runFilter:"",providerConfigured:false,provider:null,providers:[]};let deferredInstallPrompt=null;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
 function toast(message,type="ok"){const el=document.createElement("div");el.className="toast "+type;el.textContent=message;$("toast-stack").appendChild(el);setTimeout(()=>el.remove(),3200)}
-function setTheme(){document.documentElement.classList.toggle("light",state.theme==="light");$("theme-label").textContent=state.theme==="light"?"Light":"Dark";$("theme-btn").setAttribute("aria-label","Switch to "+(state.theme==="light"?"dark":"light")+" appearance");localStorage.setItem("nexus-theme",state.theme)}
-const chatState={pendingJobId:null};
+function setTheme(){document.documentElement.classList.toggle("light",state.theme==="light");$("theme-label").textContent=state.theme==="light"?"Light":"Dark";$("theme-btn").setAttribute("aria-label","Switch to "+(state.theme==="light"?"dark":"light")+" appearance");localStorage.setItem("nexus-workbench-theme",state.theme)}
+const chatState={pendingJobId:null,submitting:false};
+const activityState={jobId:null,timer:null,generation:0,signature:"",selectedEvent:null,pinnedEvent:null,events:[],result:null,jobStatus:null};
+const terminalJob=status=>["completed","failed","cancelled"].includes(status);
 function addChatMessage(role,text,meta="",extraClass=""){
   const host=$("chat-messages");if(!host)return null;
   const welcome=host.querySelector(".chat-welcome");if(welcome)welcome.remove();
@@ -14,19 +16,126 @@ function addChatMessage(role,text,meta="",extraClass=""){
   if(meta){const small=document.createElement("small");small.textContent=meta;el.appendChild(small)}
   host.appendChild(el);host.scrollTop=host.scrollHeight;return el;
 }
+function updateSendState(){
+  const btn=$("execute-btn"),busy=chatState.submitting||Boolean(chatState.pendingJobId);
+  btn.disabled=busy;btn.querySelector("span").textContent=busy?"Working…":"Send";
+}
 function updateChatFromJob(job){
   if(!chatState.pendingJobId||job.job_id!==chatState.pendingJobId)return;
-  const pending=document.querySelector("[data-chat-pending=\""+job.job_id+"\"]");
+  const pending=[...document.querySelectorAll("[data-chat-pending]")].find(el=>el.dataset.chatPending===job.job_id);
   if(!pending)return;
+  if(!terminalJob(job.status)){return}
   pending.classList.remove("pending");
   if(job.status==="completed"&&job.result?.output){
     pending.textContent=job.result.output;
-    const small=document.createElement("small");small.textContent=(job.result.model||state.provider||"AI")+" · "+(job.result.verification_passed?"Verified":"Needs review");pending.appendChild(small);
-    chatState.pendingJobId=null;
-  }else if(job.status==="failed"||job.status==="cancelled"){
+    const small=document.createElement("small");
+    small.textContent=(job.result.model||state.provider||"AI")+" · "+(job.result.verification_passed?"Verified":"Needs review");
+    pending.appendChild(small);
+  }else{
     pending.classList.add("error");
-    pending.textContent=job.error||"NEXUS could not complete this task.";
-    chatState.pendingJobId=null;
+    pending.textContent=job.error||(job.status==="completed"?"Task completed without a text result.":"Task "+job.status+".");
+  }
+  chatState.pendingJobId=null;
+  updateSendState();
+}
+function activityStatus(status){
+  const el=$("activity-status");
+  el.dataset.status=status;
+  el.textContent=status.charAt(0).toUpperCase()+status.slice(1);
+}
+function activityEmpty(title,description){
+  const el=document.createElement("div");
+  el.className="activity-empty";
+  const strong=document.createElement("b"),p=document.createElement("p");
+  strong.textContent=title;p.textContent=description;
+  el.append(strong,p);$("activity-list").replaceChildren(el);
+}
+function renderActivityCode(event){
+  if(!event?.data?.call){$("activity-code").hidden=true;return}
+  activityState.selectedEvent=event.event_id;
+  $("activity-code").hidden=false;
+  $("activity-tool-name").textContent=event.data.tool_name||"Tool invocation";
+  $("activity-call").textContent=event.data.call;
+  $("activity-input-note").hidden=!event.data.inputs_omitted;
+  $("activity-source-details").hidden=!event.data.source;
+  $("activity-source").textContent=event.data.source||"";
+  document.querySelectorAll("[data-activity-event]").forEach(el=>{
+    el.classList.toggle("selected",el.dataset.activityEvent===event.event_id);
+    el.setAttribute("aria-pressed",String(el.dataset.activityEvent===event.event_id));
+  });
+}
+function renderActivity(payload){
+  activityStatus(payload.status||"unknown");
+  const events=Array.isArray(payload.events)?payload.events:[];
+  const signature=JSON.stringify(events);
+  if(signature===activityState.signature)return;
+  activityState.signature=signature;activityState.events=events;
+  const host=$("activity-list");
+  if(!events.length){
+    $("activity-code").hidden=true;
+    activityEmpty(terminalJob(payload.status)?"No recorded tool activity":"Waiting for execution",
+      terminalJob(payload.status)?"This task has no saved execution events.":"The task was submitted. Events appear as the backend records them.");
+    return;
+  }
+  const selected=events.find(event=>event.event_id===activityState.pinnedEvent&&event.data?.call)||[...events].reverse().find(event=>event.data?.call);
+  const fragment=document.createDocumentFragment();
+  for(const event of events){
+    const isTool=Boolean(event.data?.call);
+    const row=document.createElement(isTool?"button":"div");
+    row.className="activity-event"+(event.data?.success===false||event.event_type==="task_failed"||event.event_type==="step_failed"?" failed":"");
+    row.dataset.event=event.event_type;
+    const label=document.createElement("span"),time=document.createElement("small");
+    label.textContent=event.message||event.event_type.replaceAll("_"," ");
+    if(event.event_type==="tool_finished"&&typeof event.data?.duration_ms==="number")label.textContent+=" · "+Math.round(event.data.duration_ms)+" ms";
+    if(event.event_type==="verification_completed"&&typeof event.data?.passed==="boolean")label.textContent+=event.data.passed?" · Passed":" · Needs review";
+    time.textContent=event.timestamp?new Date(event.timestamp).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"";
+    row.append(label,time);
+    if(isTool){row.type="button";row.dataset.activityEvent=event.event_id;row.onclick=()=>{activityState.pinnedEvent=event.event_id;renderActivityCode(event)};row.setAttribute("aria-label",label.textContent+" — inspect code")}
+    fragment.appendChild(row);
+  }
+  if(!selected&&terminalJob(payload.status)){
+    const note=document.createElement("div");
+    note.className="activity-event";
+    note.textContent="No local tool invocation was recorded for this task.";
+    fragment.appendChild(note);
+  }
+  host.replaceChildren(fragment);
+  host.scrollTop=host.scrollHeight;
+  if(selected)renderActivityCode(selected);else $("activity-code").hidden=true;
+}
+function monitorActivity(jobId,objective=""){
+  if(activityState.jobId===jobId)return;
+  clearTimeout(activityState.timer);
+  const generation=++activityState.generation;
+  Object.assign(activityState,{jobId,signature:"",selectedEvent:null,pinnedEvent:null,events:[],result:null,jobStatus:null});
+  $("activity-task").textContent=objective;$("activity-task").hidden=!objective;
+  $("activity-code").hidden=true;$("activity-source-details").open=false;
+  $("activity-open-result").hidden=true;
+  activityStatus("queued");activityEmpty("Waiting for execution","The task was submitted. Events appear as the backend records them.");
+  async function refresh(){
+    if(generation!==activityState.generation)return;
+    try{
+      const payload=await api.get("/api/v1/jobs/"+encodeURIComponent(jobId)+"/activity");
+      if(generation!==activityState.generation)return;
+      renderActivity(payload);
+      if(terminalJob(payload.status))return;
+    }catch(e){
+      if(generation!==activityState.generation)return;
+      activityStatus("unavailable");
+      if(!activityState.events.length)activityEmpty("Activity unavailable",terminalJob(activityState.jobStatus)?"The task finished, but activity could not be loaded.":"The activity service could not be reached. The task may still be running; retrying.");
+      if(terminalJob(activityState.jobStatus))return;
+    }
+    activityState.timer=setTimeout(refresh,850);
+  }
+  refresh();
+}
+function showJobResult(job){
+  if(activityState.jobId!==job.job_id)return;
+  if(job.objective){$("activity-task").textContent=job.objective;$("activity-task").hidden=false}
+  activityState.jobStatus=job.status;activityStatus(job.status||"unknown");
+  if(job.status==="completed"&&job.result?.output){
+    activityState.result=job.result;
+    $("activity-open-result").hidden=false;
   }
 }
 
@@ -100,7 +209,7 @@ $("provider-select")?.addEventListener("change",e=>{
   if($("provider-dot"))$("provider-dot").classList.toggle("connected",Boolean(selected?.configured||selected?.server_configured));
 });
 function setStatusPill(id,label,tone="ok"){const el=$(id);if(!el)return;el.textContent=label;el.classList.remove("status-warning","status-danger","status-neutral");if(tone==="warning")el.classList.add("status-warning");if(tone==="danger")el.classList.add("status-danger");if(tone==="neutral")el.classList.add("status-neutral")}
-function activateView(id){const target=$(id)||$("overview");document.querySelectorAll(".view-section").forEach(x=>x.classList.toggle("active",x===target));document.querySelectorAll("[data-nav]").forEach(x=>x.classList.toggle("active",x.dataset.nav===target.id));$("page-title").textContent=target.id==="control-center"?"Control center":target.id==="agent-workspace"?"Agent workspace":target.id.charAt(0).toUpperCase()+target.id.slice(1);history.replaceState(null,"","#"+target.id);closeMobile();if(target.id==="settings")loadApiSettings()}
+function activateView(id){const target=$(id)||$("overview");document.querySelectorAll(".view-section").forEach(x=>x.classList.toggle("active",x===target));document.querySelectorAll("[data-nav]").forEach(x=>x.classList.toggle("active",x.dataset.nav===target.id));const titles={"overview":"AI Chat","data-lab":"Data Lab","workspace":"Workspace","jobs":"Run History","settings":"Settings","runs":"Results","control-center":"Control center","agent-workspace":"Agent workspace"};$("page-title").textContent=titles[target.id]||target.id.replaceAll("-"," ");const advanced=$("advanced-navigation");if(advanced?.querySelector('[data-nav="'+target.id+'"]'))advanced.open=true;history.replaceState(null,"","#"+target.id);closeMobile();if(target.id==="settings")loadApiSettings();if(target.id==="control-center"){loadControlCenter();loadIntelligence();loadProduct()}if(target.id==="agents")loadAgents();if(target.id==="workflows")loadWorkflows()}
 function route(){activateView(location.hash.slice(1)||"overview")}
 function closeMobile(){$("sidebar").classList.remove("open");$("mobile-scrim").classList.remove("open")}
 function openMobile(){$("sidebar").classList.add("open");$("mobile-scrim").classList.add("open")}
@@ -168,6 +277,7 @@ async function loadJobs(){
   try{
     const [jobs,summary]=await Promise.all([api.get("/api/v1/jobs?limit=50"),api.get("/api/v1/jobs/summary")]);
     renderJobs(jobs);
+    if(chatState.pendingJobId){const pending=jobs.find(job=>job.job_id===chatState.pendingJobId);if(pending)updateChatFromJob(pending)}
     $("job-summary").textContent=summary.total+" total · "+summary.running+" running · "+summary.queued+" queued · "+summary.failed+" failed";
   }catch(e){$("job-summary").textContent="Durable queue unavailable";$("job-list").innerHTML='<div class="empty">Could not load durable jobs.</div>'}
 }
@@ -179,57 +289,72 @@ function renderJobs(jobs){
     const retry=j.status==="failed"&&j.retries<j.max_retries?'<button class="ghost" data-job-retry="'+esc(j.job_id)+'">Retry</button>':"";
     return '<article class="job-row"><div class="job-main"><div class="job-title"><span class="job-dot '+esc(j.status)+'"></span><b>'+esc(j.objective)+'</b></div><small>'+esc(j.status)+' · '+j.retries+'/'+j.max_retries+' retries · '+(j.run_id?esc(j.run_id.slice(0,12)):"waiting for run")+'</small>'+err+'</div><div class="job-actions"><span class="status-pill '+(jobTone(j.status)==="danger"?"status-danger":jobTone(j.status)==="warning"?"status-warning":"")+'">'+esc(j.status)+'</span>'+retry+'<button class="ghost" data-job-open="'+esc(j.job_id)+'">Open</button></div></article>';
   }).join(""):'<div class="empty">No durable jobs yet. Start a goal from Home.</div>';
-  host.querySelectorAll("[data-job-open]").forEach(b=>b.onclick=()=>inspectJob(b.dataset.jobOpen));
+  host.querySelectorAll("[data-job-open]").forEach(b=>b.onclick=()=>{activateView("overview");inspectJob(b.dataset.jobOpen)});
   host.querySelectorAll("[data-job-retry]").forEach(b=>b.onclick=()=>retryJob(b.dataset.jobRetry));
 }
 async function inspectJob(jobId){
+  monitorActivity(jobId);
   try{
     const j=await api.get("/api/v1/jobs/"+encodeURIComponent(jobId));
+    if(activityState.jobId!==jobId)return;
     renderJobDetail(j);
     if(j.status==="queued"||j.status==="running"||j.status==="retrying"){
       if(collabState.jobSource)collabState.jobSource.close();
       const source=new EventSource("/api/v1/jobs/"+encodeURIComponent(jobId)+"/stream");
       collabState.jobSource=source;
-      source.addEventListener("job",e=>{try{const next=JSON.parse(e.data);renderJobDetail(next);if(["completed","failed","cancelled"].includes(next.status)){source.close();collabState.jobSource=null;loadJobs();loadHealth();}}catch(err){console.error(err)}});
-      source.addEventListener("error",()=>{source.close();collabState.jobSource=null;setTimeout(()=>inspectJob(jobId),3000)});
+      source.addEventListener("job",e=>{try{const next=JSON.parse(e.data);if(activityState.jobId!==jobId){source.close();return}renderJobDetail(next);if(["completed","failed","cancelled"].includes(next.status)){source.close();collabState.jobSource=null;loadJobs();loadHealth();}}catch(err){console.error(err)}});
+      source.addEventListener("error",()=>{source.close();collabState.jobSource=null;if(activityState.jobId===jobId)setTimeout(()=>{if(activityState.jobId===jobId)inspectJob(jobId)},3000)});
     }
   }catch(e){toast("Could not inspect job","error")}
 }
 function renderJobDetail(j){
   const status=j.status||"unknown";
   $("job-summary").textContent=status+" · "+(j.retries||0)+"/"+(j.max_retries||0)+" retries";
-  updateChatFromJob(j);
+  updateChatFromJob(j);showJobResult(j);
   if(status==="completed"&&j.result?.output){renderRunResult(j.result);$("result-meta").textContent="Job "+j.job_id.slice(0,12)+" · Run "+(j.run_id||"—")+" · "+(j.result.tool_calls||0)+" tools";toast("Durable job completed","ok")}
 }
 async function cancelJob(jobId){try{await api.post("/api/v1/jobs/"+encodeURIComponent(jobId)+"/cancel",{});await loadJobs();toast("Job cancelled")}catch(e){toast("Could not cancel job","error")}}
-async function retryJob(jobId){try{await api.post("/api/v1/jobs/"+encodeURIComponent(jobId)+"/retry",{});await loadJobs();toast("Job queued for retry")}catch(e){toast("Retry unavailable","error")}}
+async function retryJob(jobId){try{await api.post("/api/v1/jobs/"+encodeURIComponent(jobId)+"/retry",{});if(activityState.jobId===jobId){activityState.jobId=null;monitorActivity(jobId)}await loadJobs();toast("Job queued for retry")}catch(e){toast("Retry unavailable","error")}}
 function renderRuns(runs){state.runs=runs||[];const list=$("runs-list");const filtered=state.runs.filter(r=>(r.objective||"").toLowerCase().includes(state.runFilter.toLowerCase())||(r.status||"").toLowerCase().includes(state.runFilter.toLowerCase()));if(!filtered.length){list.innerHTML=state.runs.length?'<div class="empty">No executions match that filter.</div>':'<div class="empty">No executions yet. Give NEXUS its first goal.</div>';return}list.innerHTML=filtered.slice().reverse().slice(0,12).map(r=>'<div class="run-row"><div class="run-objective">'+esc(r.objective||"Untitled task")+'</div><div class="run-state">'+esc(r.status)+'</div><div class="run-id">'+esc((r.run_id||"").slice(0,10))+'</div></div>').join("")}
 async function loadHealth(){try{const [health,models,runs]=await Promise.all([api.get("/api/v1/production/health"),api.get("/api/v1/models"),api.get("/api/v1/runs")]);$("connection-status").textContent="Operational";$("sidebar-health").textContent="Operational";$("sidebar-health-dot").style.background="var(--accent-2)";$("active-runs").textContent=health.runs.active;$("completed-runs").textContent=health.runs.completed;$("failed-runs").textContent=health.runs.failed;$("capacity").textContent=health.runtime.capacity_available+" capacity available";$("model-count").textContent=models.filter(m=>m.health.available).length+" / "+models.length;$("last-sync").textContent="Updated "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"});renderRuns(runs)}catch(e){$("connection-status").textContent="Offline";$("sidebar-health").textContent="Offline";$("sidebar-health-dot").style.background="var(--danger)";setStatusPill("control-status","Unavailable","danger");$("last-sync").textContent="Runtime unavailable"}}
 async function loadControlCenter(){try{const d=await api.get("/api/v1/control-center/summary"),healthy=d.overall_status==="healthy";setStatusPill("control-status",healthy?"Healthy":"Degraded",healthy?"ok":"warning");$("control-headline").textContent=healthy?"NEXUS systems nominal":"Attention required";$("control-summary").textContent=healthy?"All exposed operational surfaces are reporting within the production contract.":"One or more operational surfaces need review.";$("control-run-count").textContent=d.runs.active;$("control-run-detail").textContent=d.runs.total+" total · "+d.runs.failed+" failed";$("control-agent-count").textContent=d.agents.count;$("control-agent-detail").textContent=d.agents.items.map(a=>a.role).join(" · ")||"No agents";$("control-model-count").textContent=d.models.available+" / "+d.models.count;$("control-model-detail").textContent="available";$("control-tool-count").textContent=d.tools.count;$("control-tool-detail").textContent=d.tools.items.filter(t=>t.health.healthy).length+" healthy";$("control-deployment").innerHTML="<strong>"+esc(d.deployment.mode.toUpperCase())+"</strong><span>"+esc(d.deployment.region||"local")+" · "+esc(d.deployment.instance_id||"single-instance")+"</span><small>"+(d.deployment.ready?"Scale contract ready":"Scale contract blocked")+"</small>";$("control-audit").innerHTML="<strong>"+(d.audit.valid?"Verified":"Integrity issue")+"</strong><span>"+d.audit.event_count+" events · head "+d.audit.head_sequence+"</span><small>"+esc(d.audit.error||"Hash chain valid")+"</small>";$("control-timeline").innerHTML=d.runs.recent.length?d.runs.recent.slice(0,8).map(r=>'<div class="timeline-row"><span class="timeline-dot"></span><div><strong>'+esc(r.objective||r.run_id)+'</strong><small>'+esc(r.status)+' · '+(r.steps_completed||0)+' steps · '+(r.tool_calls||0)+' tools</small></div></div>').join(""):'<div class="empty">No execution history yet.</div>';$("control-sync").textContent=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"})}catch(e){setStatusPill("control-status","Unavailable","danger");$("control-summary").textContent="Control center could not be reached."}}
 async function execute(){
   const objective=$("task-input").value.trim();
+  if(chatState.submitting||chatState.pendingJobId)return;
   if(!objective){$("task-error").textContent="Tell NEXUS what outcome you want.";return}
   if(!state.providerConfigured){$("task-error").textContent="Connect an AI provider first. Open Settings → AI provider.";activateView("settings");return}
   addChatMessage("user",objective,state.provider?state.provider.toUpperCase():"AI");
   const pending=addChatMessage("assistant","NEXUS is working…","Planning, executing, and verifying your request.","pending");
-  const btn=$("execute-btn");btn.disabled=true;$("task-error").textContent="";btn.querySelector("span").textContent="Working…";
+  chatState.submitting=true;updateSendState();$("task-error").textContent="";
   try{
     const job=await api.post("/api/v1/jobs",{objective,context:$("context-input").value.trim()||null,risk_level:$("risk-input").value,workspace_id:state.workspace});
     if(pending)pending.dataset.chatPending=job.job_id;
     chatState.pendingJobId=job.job_id;
     $("task-input").value="";$("context-input").value="";
+    monitorActivity(job.job_id,objective);
     await loadJobs();inspectJob(job.job_id);toast("NEXUS started the task","ok");
   }catch(e){
     if(pending){pending.classList.remove("pending");pending.classList.add("error");pending.textContent="Could not start the task: "+e.message}
     $("task-error").textContent="Could not start task. "+e.message;toast("Task failed to start","error");
-  }finally{btn.disabled=false;btn.querySelector("span").textContent="Send"}
+  }finally{chatState.submitting=false;updateSendState()}
 }
-const commands=[["Home","overview"],["Workspace","workspace"],["Knowledge","knowledge"],["Agents","agents"],["Orchestration","agent-orchestration"],["Workflows","workflows"],["Jobs","jobs"],["Executions","runs"],["Agent workspace","agent-workspace"],["Workers","workers"],["Control center","control-center"],["Reliability","reliability"],["Platform","platform"],["Evaluation","evaluation"],["Governance","governance"],["Settings","settings"]];
+const commands=[["AI Chat","overview"],["Data Lab","data-lab"],["Workspace","workspace"],["Run History","jobs"],["Settings","settings"],["Results","runs"]];
 function openCommand(){const modal=$("command-modal");modal.hidden=false;$("command-input").value="";renderCommands("");$("command-input").focus()}
 function closeCommand(){ $("command-modal").hidden=true}
 function renderCommands(q){const needle=q.toLowerCase();const items=commands.filter(x=>x[0].toLowerCase().includes(needle));$("command-results").innerHTML=items.map((x,i)=>'<div class="command-option '+(i===0?"selected":"")+'" data-command="'+x[1]+'"><span>'+x[0]+'</span><small>Go to surface</small></div>').join("")||'<div class="empty">No matching surface.</div>';document.querySelectorAll("[data-command]").forEach(x=>x.onclick=()=>{activateView(x.dataset.command);closeCommand()})}
-$("theme-btn").onclick=()=>{state.theme=state.theme==="dark"?"light":"dark";setTheme()};$("command-btn").onclick=openCommand;$("command-top-btn").onclick=openCommand;$("command-modal").onclick=e=>{if(e.target.id==="command-modal")closeCommand()};$("command-close").onclick=closeCommand;$("command-input").onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();closeCommand()}};$("command-input").oninput=e=>renderCommands(e.target.value);$("mobile-menu").onclick=openMobile;$("mobile-close").onclick=closeMobile;$("mobile-scrim").onclick=closeMobile;$("new-workspace-btn").onclick=createWorkspace;$("setup-provider-btn").onclick=()=>activateView("settings");$("save-api-key").onclick=saveApiKey;$("test-api-key").onclick=testApiKey;$("remove-api-key").onclick=removeApiKey;$("toggle-api-key").onclick=()=>{const input=$("provider-api-key");input.type=input.type==="password"?"text":"password"};$("settings-theme-btn").onclick=()=>{state.theme=state.theme==="light"?"dark":"light";setTheme()};$("workspace-select").onchange=async e=>{state.workspace=e.target.value||null;await loadWorkspaceData()};$("file-input").onchange=uploadFile;$("save-memory-btn").onclick=saveMemory;$("recall-btn").onclick=recallMemory;$("execute-btn").onclick=execute;$("chat-attach-btn").onclick=()=>{activateView("workspace");$("file-input").click()};$("refresh-btn").onclick=async()=>{await Promise.all([loadHealth(),loadControlCenter(),loadAgents()]);toast("Telemetry refreshed")};$("runs-refresh").onclick=loadHealth;$("jobs-refresh").onclick=loadJobs;$("run-filter").oninput=e=>{state.runFilter=e.target.value.trim();renderRuns(state.runs)};$("download-artifact-btn").onclick=()=>toast("Artifact download started");$("copy-result-btn").onclick=async()=>{const value=$("result-output").textContent.trim();if(!value)return;try{await navigator.clipboard.writeText(value);toast("Result copied")}catch(e){toast("Copy unavailable — select the result manually","error")}};$("install-btn").onclick=async()=>{if(!deferredInstallPrompt)return;deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;$("install-btn").hidden=true};window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstallPrompt=e;$("install-btn").hidden=false});$("task-input").onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter")execute()};document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();openCommand()}if(e.key==="Escape")closeCommand();if($("command-modal")&&!$("command-modal").hidden&&["ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();const options=[...document.querySelectorAll(".command-option")];if(!options.length)return;let i=options.findIndex(x=>x.classList.contains("selected"));i=e.key==="ArrowDown"?Math.min(options.length-1,i+1):Math.max(0,i-1);options.forEach((x,n)=>x.classList.toggle("selected",n===i));options[i].scrollIntoView({block:"nearest"})}if($("command-modal")&&!$("command-modal").hidden&&e.key==="Enter"){const selected=document.querySelector(".command-option.selected");if(selected)selected.click()}});window.addEventListener("hashchange",route);window.addEventListener("error",e=>{toast("NEXUS encountered a frontend error. Refresh to recover.","error");console.error(e.error||e.message)});window.addEventListener("unhandledrejection",e=>{toast("NEXUS encountered an unexpected frontend error.","error");console.error(e.reason)});if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/web/sw.js").catch(()=>{}))}
-setTheme();route();Promise.allSettled([loadApiSettings(),loadHealth(),loadControlCenter(),loadAgents(),loadWorkspaces(),loadIntelligence(),loadProduct(),loadJobs()]).finally(()=>{const boot=$("boot-screen");if(boot)boot.classList.add("is-ready")});setInterval(loadHealth,15000);setInterval(loadControlCenter,10000);setInterval(loadJobs,5000);
+$("theme-btn").onclick=()=>{state.theme=state.theme==="dark"?"light":"dark";setTheme()};$("command-btn").onclick=openCommand;$("command-top-btn").onclick=openCommand;$("command-modal").onclick=e=>{if(e.target.id==="command-modal")closeCommand()};$("command-close").onclick=closeCommand;$("command-input").onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();closeCommand()}};$("command-input").oninput=e=>renderCommands(e.target.value);$("mobile-menu").onclick=openMobile;$("mobile-close").onclick=closeMobile;$("mobile-scrim").onclick=closeMobile;$("new-workspace-btn").onclick=createWorkspace;$("setup-provider-btn").onclick=()=>activateView("settings");$("save-api-key").onclick=saveApiKey;$("test-api-key").onclick=testApiKey;$("remove-api-key").onclick=removeApiKey;$("toggle-api-key").onclick=()=>{const input=$("provider-api-key");input.type=input.type==="password"?"text":"password"};$("settings-theme-btn").onclick=()=>{state.theme=state.theme==="light"?"dark":"light";setTheme()};$("workspace-select").onchange=async e=>{state.workspace=e.target.value||null;await loadWorkspaceData()};$("file-input").onchange=uploadFile;$("save-memory-btn").onclick=saveMemory;$("recall-btn").onclick=recallMemory;$("execute-btn").onclick=execute;$("chat-attach-btn").onclick=()=>{activateView("workspace");$("file-input").click()};$("refresh-btn").onclick=async()=>{await Promise.all([loadHealth(),loadJobs(),loadApiSettings()]);if($("control-center").classList.contains("active")) await Promise.all([loadControlCenter(),loadIntelligence(),loadProduct()]);toast("Workspace refreshed")};$("runs-refresh").onclick=loadHealth;$("jobs-refresh").onclick=loadJobs;$("run-filter").oninput=e=>{state.runFilter=e.target.value.trim();renderRuns(state.runs)};$("download-artifact-btn").onclick=()=>toast("Artifact download started");$("copy-result-btn").onclick=async()=>{const value=$("result-output").textContent.trim();if(!value)return;try{await navigator.clipboard.writeText(value);toast("Result copied")}catch(e){toast("Copy unavailable — select the result manually","error")}};$("install-btn").onclick=async()=>{if(!deferredInstallPrompt)return;deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;$("install-btn").hidden=true};window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstallPrompt=e;$("install-btn").hidden=false});$("task-input").onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter")execute()};document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();openCommand()}if(e.key==="Escape")closeCommand();if($("command-modal")&&!$("command-modal").hidden&&["ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();const options=[...document.querySelectorAll(".command-option")];if(!options.length)return;let i=options.findIndex(x=>x.classList.contains("selected"));i=e.key==="ArrowDown"?Math.min(options.length-1,i+1):Math.max(0,i-1);options.forEach((x,n)=>x.classList.toggle("selected",n===i));options[i].scrollIntoView({block:"nearest"})}if($("command-modal")&&!$("command-modal").hidden&&e.key==="Enter"){const selected=document.querySelector(".command-option.selected");if(selected)selected.click()}});window.addEventListener("hashchange",route);window.addEventListener("error",e=>{toast("NEXUS encountered a frontend error. Refresh to recover.","error");console.error(e.error||e.message)});window.addEventListener("unhandledrejection",e=>{toast("NEXUS encountered an unexpected frontend error.","error");console.error(e.reason)});if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/web/sw.js").catch(()=>{}))}
+$("activity-toggle").onclick=()=>{
+  const panel=$("activity-panel"),hidden=!panel.hidden;
+  panel.hidden=hidden;
+  $("workbench-grid").classList.toggle("activity-hidden",hidden);
+  $("activity-toggle").textContent=hidden?"Show activity":"Hide activity";
+  $("activity-toggle").setAttribute("aria-expanded",String(!hidden));
+};
+$("activity-copy-call").onclick=async()=>{try{await navigator.clipboard.writeText($("activity-call").textContent);toast("Tool call copied")}catch(e){toast("Copy unavailable","error")}};
+$("activity-open-result").onclick=()=>{if(activityState.result){renderRunResult(activityState.result);activateView("runs")}};
+document.querySelectorAll("[data-prompt]").forEach(btn=>btn.onclick=()=>{$("task-input").value=btn.dataset.prompt;$("task-input").focus()});
+$("starter-data").onclick=()=>{$("sidebar").querySelector('[data-nav="data-lab"]').click()};
+setTheme();route();Promise.allSettled([loadApiSettings(),loadHealth(),loadWorkspaces(),loadJobs()]).finally(()=>{const boot=$("boot-screen");if(boot)boot.classList.add("is-ready")});setInterval(loadHealth,15000);setInterval(()=>{if($("control-center").classList.contains("active"))loadControlCenter()},10000);setInterval(loadJobs,5000);
 const collabState={requests:[],selectedRun:null,refreshTimer:null,eventSource:null,jobSource:null};
 const agentOptions=[["research","Researcher"],["analysis","Analyst"],["coding","Developer"],["writing","Writer"],["verification","Verifier"]];
 function renderCollabRequests(){const host=$("collab-request-list");if(!host)return;host.innerHTML=collabState.requests.map((r,i)=>'<div class="collab-request"><input value="'+esc(r.objective)+'" data-collab-objective="'+i+'" placeholder="Specialist objective"><select data-collab-capability="'+i+'">'+agentOptions.map(o=>'<option value="'+o[0]+'" '+(o[0]===r.required_capability?"selected":"")+'>'+o[1]+'</option>').join("")+'</select><button class="icon-button" data-collab-remove="'+i+'" aria-label="Remove specialist">×</button></div>').join("");host.querySelectorAll("[data-collab-objective]").forEach(x=>x.oninput=e=>collabState.requests[Number(x.dataset.collabObjective)].objective=e.target.value);host.querySelectorAll("[data-collab-capability]").forEach(x=>x.onchange=e=>collabState.requests[Number(x.dataset.collabCapability)].required_capability=e.target.value);host.querySelectorAll("[data-collab-remove]").forEach(x=>x.onclick=()=>{collabState.requests.splice(Number(x.dataset.collabRemove),1);renderCollabRequests()})}
@@ -283,4 +408,3 @@ const originalRenderRuns=renderRuns;renderRuns=function(runs){originalRenderRuns
 initAgentWorkspace();
 
 if($("workflow-refresh")) $("workflow-refresh").onclick=loadWorkflows;
-loadWorkflows();

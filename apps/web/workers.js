@@ -11,4 +11,4 @@ async function renderWorkers(){
   document.querySelectorAll("[data-worker-drain]").forEach(b=>b.onclick=async()=>{await fetch("/api/v1/workers/"+b.dataset.workerDrain+"/drain",{method:"POST"});renderWorkers()});
  }catch(e){const x=document.getElementById("worker-summary");if(x)x.textContent="Worker service unavailable"}
 }
-document.addEventListener("DOMContentLoaded",()=>{document.getElementById("worker-refresh")?.addEventListener("click",renderWorkers);renderWorkers();setInterval(renderWorkers,5000)});
+document.addEventListener("DOMContentLoaded",()=>{document.getElementById("worker-refresh")?.addEventListener("click",renderWorkers);const visible=()=>{if(document.getElementById("workers")?.classList.contains("active"))renderWorkers()};visible();window.addEventListener("hashchange",visible);setInterval(visible,5000)});

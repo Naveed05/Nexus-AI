@@ -3,45 +3,49 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="NEXUS AI — a verified agentic work platform">
-<meta name="theme-color" content="#080b12"><meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#f7f9fc"><meta name="color-scheme" content="dark light">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="NEXUS AI">
 <link rel="icon" href="/web/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/web/icon.svg">
 <title>NEXUS AI — Verified Work Platform</title>
-<link rel="manifest" href="/web/manifest.webmanifest"><link rel="stylesheet" href="/web/styles.css">
+<link rel="manifest" href="/web/manifest.webmanifest"><link rel="stylesheet" href="/web/styles.css"><link rel="stylesheet" href="/web/workbench.css">
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <div id="boot-screen" class="boot-screen" role="status" aria-live="polite"><div class="boot-mark">N</div><b>Loading NEXUS</b><span>Connecting to the work runtime…</span></div>
 <div class="app-shell">
   <aside class="sidebar" id="sidebar">
-    <a class="brand" href="#overview" aria-label="NEXUS AI home"><span class="brand-mark">N</span><span class="brand-copy"><b>NEXUS</b><small>AI WORK PLATFORM</small></span></a>
+    <a class="brand" href="#overview" aria-label="NEXUS AI home"><span class="brand-mark">N</span><span class="brand-copy"><b>NEXUS</b><small>DATA &amp; AI WORKBENCH</small></span></a>
     <button class="mobile-close" id="mobile-close" aria-label="Close navigation">×</button>
     <div class="workspace-switcher">
       <span class="mini-label">WORKSPACE</span>
       <select id="workspace-select" aria-label="Current workspace"><option value="">No workspace selected</option></select>
       <button id="new-workspace-btn" class="switcher-add" title="Create workspace">+</button>
     </div>
-    <nav class="nav" aria-label="Primary navigation">
-      <div class="nav-group-label">START</div>
-      <a href="#overview" class="nav-item active" data-nav="overview"><span>⌂</span><div>Home<small>Run a task</small></div></a>
-      <a href="#workspace" class="nav-item" data-nav="workspace"><span>✦</span><div>Workspace<small>Files & memory</small></div></a>
-      <a href="#knowledge" class="nav-item" data-nav="knowledge"><span>◉</span><div>Knowledge<small>Context & sources</small></div></a><a href="#data-lab" class="nav-item" data-nav="data-lab"><span>◫</span><div>Data Lab<small>Autopilot analysis</small></div></a>
-      <div class="nav-group-label">WORK</div>
-      <a href="#agents" class="nav-item" data-nav="agents"><span>◈</span><div>Agents<small>Specialists</small></div></a>
-      <a href="#agent-orchestration" class="nav-item" data-nav="agent-orchestration"><span>◎</span><div>Orchestration<small>Multi-agent work</small></div></a>
-      <a href="#workflows" class="nav-item" data-nav="workflows"><span>◇</span><div>Workflows<small>Reusable plans</small></div></a>
-      <a href="#jobs" class="nav-item" data-nav="jobs"><span>◫</span><div>Jobs<small>Durable work</small></div></a>
-      <a href="#runs" class="nav-item" data-nav="runs"><span>↯</span><div>Executions<small>Live results</small></div></a>
-      <div class="nav-group-label">OPERATE</div>
-      <a href="#agent-workspace" class="nav-item" data-nav="agent-workspace"><span>⌁</span><div>Agent workspace<small>Inspect & control</small></div></a>
-      <a href="#workers" class="nav-item" data-nav="workers"><span>◉</span><div>Workers<small>Runtime capacity</small></div></a>
-      <a href="#control-center" class="nav-item" data-nav="control-center"><span>◌</span><div>Control center<small>System health</small></div></a>
-      <a href="#reliability" class="nav-item" data-nav="reliability"><span>↻</span><div>Reliability<small>Recovery & health</small></div></a>
-      <a href="#platform" class="nav-item" data-nav="platform"><span>✦</span><div>Platform<small>Intelligence & scale</small></div></a>
-      <div class="nav-group-label">SYSTEM</div>
-      <a href="#evaluation" class="nav-item" data-nav="evaluation"><span>⌁</span><div>Evaluation<small>Quality & trends</small></div></a>
-      <a href="#governance" class="nav-item" data-nav="governance"><span>◇</span><div>Governance<small>Access & audit</small></div></a>
-      <a href="#settings" class="nav-item" data-nav="settings"><span>⚙</span><div>Settings<small>AI provider & app</small></div></a>
+    <nav class="nav workbench-nav" aria-label="Primary navigation">
+      <div class="nav-group-label">WORKBENCH</div>
+      <a href="#overview" class="nav-item active" data-nav="overview"><span aria-hidden="true">✦</span><div>AI Chat</div></a>
+      <a href="#data-lab" class="nav-item" data-nav="data-lab"><span aria-hidden="true">▥</span><div>Data Lab</div></a>
+      <a href="#workspace" class="nav-item" data-nav="workspace"><span aria-hidden="true">□</span><div>Workspace</div></a>
+      <a href="#jobs" class="nav-item" data-nav="jobs"><span aria-hidden="true">↻</span><div>Run History</div></a>
+      <div class="nav-group-label settings-divider">PREFERENCES</div>
+      <a href="#settings" class="nav-item" data-nav="settings"><span aria-hidden="true">⚙</span><div>Settings</div></a>
+      <details id="advanced-navigation" class="advanced-navigation">
+        <summary><span aria-hidden="true">⌘</span> Advanced tools</summary>
+        <div class="advanced-links">
+          <a href="#knowledge" class="nav-item" data-nav="knowledge"><span>◉</span><div>Knowledge<small>Context & sources</small></div></a>
+          <a href="#agents" class="nav-item" data-nav="agents"><span>◈</span><div>Agents<small>Specialists</small></div></a>
+          <a href="#agent-orchestration" class="nav-item" data-nav="agent-orchestration"><span>◎</span><div>Orchestration<small>Multi-agent work</small></div></a>
+          <a href="#workflows" class="nav-item" data-nav="workflows"><span>◇</span><div>Workflows<small>Reusable plans</small></div></a>
+          <a href="#runs" class="nav-item" data-nav="runs"><span>↯</span><div>Executions<small>Live results</small></div></a>
+          <a href="#agent-workspace" class="nav-item" data-nav="agent-workspace"><span>⌁</span><div>Agent workspace<small>Inspect & control</small></div></a>
+          <a href="#workers" class="nav-item" data-nav="workers"><span>◉</span><div>Workers<small>Runtime capacity</small></div></a>
+          <a href="#control-center" class="nav-item" data-nav="control-center"><span>◌</span><div>Control center<small>System health</small></div></a>
+          <a href="#reliability" class="nav-item" data-nav="reliability"><span>↻</span><div>Reliability<small>Recovery & health</small></div></a>
+          <a href="#platform" class="nav-item" data-nav="platform"><span>✦</span><div>Platform<small>Intelligence & scale</small></div></a>
+          <a href="#evaluation" class="nav-item" data-nav="evaluation"><span>⌁</span><div>Evaluation<small>Quality & trends</small></div></a>
+          <a href="#governance" class="nav-item" data-nav="governance"><span>◇</span><div>Governance<small>Access & audit</small></div></a>
+        </div>
+      </details>
     </nav>
     <div class="sidebar-bottom">
       <button class="nav-item nav-button" id="command-btn"><span>⌘</span> Command palette <kbd>⌘K</kbd></button>
@@ -53,66 +57,75 @@
   <div class="main-area">
     <header class="topbar">
       <button class="mobile-menu" id="mobile-menu" aria-label="Open navigation">☰</button>
-      <div class="breadcrumbs"><span>NEXUS</span><i>/</i><strong id="page-title">Overview</strong></div>
+      <div class="breadcrumbs"><span>NEXUS</span><i>/</i><strong id="page-title">AI Chat</strong></div>
       <div class="top-actions">
         <button class="icon-button" id="refresh-btn" title="Refresh data" aria-label="Refresh data">↻</button><button class="icon-button" id="install-btn" title="Install NEXUS" aria-label="Install NEXUS" hidden>＋</button>
         <button class="icon-button" id="command-top-btn" title="Command palette" aria-label="Command palette">⌘</button>
-        <div class="avatar" title="NEXUS operator">NB</div>
+        <div class="avatar" title="Local workspace">N</div>
       </div>
     </header>
 
     <main id="main-content" class="content" tabindex="-1">
       <section id="overview" class="view-section">
-        <div class="hero-row">
-          <div><p class="eyebrow">VERIFIED AI WORK</p><h1>Turn intent into <span>proven work.</span></h1><p class="hero-sub">NEXUS understands the goal, orchestrates the right capabilities, executes safely, and verifies the result before delivery.</p></div>
-          <div class="hero-status"><span class="pulse"></span><div><b id="connection-status" role="status" aria-live="polite">Connecting</b><small id="last-sync">Syncing live telemetry</small></div></div>
+        <div class="workbench-heading">
+          <div><h1>AI Chat</h1><p>Ask a question, work with your files, or run an analysis.</p></div>
+          <div class="workbench-heading-actions">
+            <div class="hero-status"><span class="pulse"></span><div><b id="connection-status" role="status" aria-live="polite">Connecting</b><small id="last-sync">Connecting to runtime</small></div></div>
+            <button id="activity-toggle" type="button" class="ghost" aria-controls="activity-panel" aria-expanded="true">Hide activity</button>
+          </div>
         </div>
-
         <section id="setup-banner" class="setup-banner" hidden>
-          <div class="setup-icon">⚡</div>
-          <div><b>Connect your AI provider</b><p>NEXUS is ready, but it needs an API key before it can run AI work.</p></div>
-          <button class="primary setup-btn" id="setup-provider-btn">Connect provider →</button>
+          <div class="setup-icon">✦</div><div><b>Connect your AI provider</b><p>Data Lab works without an API key. Connect a provider to use AI Chat.</p></div>
+          <button class="primary setup-btn" id="setup-provider-btn">Connect provider</button>
         </section>
-        <section class="command-card chat-card">
-          <div class="command-head">
-            <div><span class="command-icon">✦</span><div><b>NEXUS</b><small>Your AI workspace — ask for anything, add context or documents, and NEXUS will execute and verify the work.</small></div></div>
-            <span class="shortcut" id="chat-provider-pill">Provider: checking…</span>
-          </div>
-          <div id="chat-messages" class="chat-messages" aria-live="polite">
-            <div class="chat-welcome"><strong>What can I help you get done?</strong><span>Research, analyze data, understand documents, write code, summarize files, or run a multi-step task.</span></div>
-          </div>
-          <textarea id="task-input" maxlength="20000" placeholder="Message NEXUS…"></textarea>
-          <div class="command-footer">
-            <div class="context-wrap">
-              <button id="chat-attach-btn" type="button" class="ghost">＋ Add document</button>
-              <input id="context-input" maxlength="5000" placeholder="Optional context or constraints…">
-              <select id="risk-input" aria-label="Risk level"><option value="low">Low risk</option><option value="medium">Medium risk</option><option value="high">High risk</option></select>
+        <div class="workbench-grid" id="workbench-grid">
+          <section class="command-card chat-card">
+            <div class="command-head">
+              <div><span class="command-icon" aria-hidden="true">N</span><div><b>NEXUS Assistant</b><small>Workspace-aware chat</small></div></div>
+              <span class="shortcut" id="chat-provider-pill">Provider: checking…</span>
             </div>
-            <button id="execute-btn" class="primary"><span>Send</span><b>→</b></button>
-          </div>
-          <p id="task-error" class="error" role="alert"></p>
-        </section>
-        <div class="metric-grid">
-          <article class="metric-card"><span class="metric-icon">↯</span><div><small>Active executions</small><strong id="active-runs">—</strong><em id="active-detail">Live</em></div></article>
-          <article class="metric-card"><span class="metric-icon">✓</span><div><small>Completed</small><strong id="completed-runs">—</strong><em>Verified runs</em></div></article>
-          <article class="metric-card"><span class="metric-icon">!</span><div><small>Needs attention</small><strong id="failed-runs">—</strong><em>Failed / review</em></div></article>
-          <article class="metric-card"><span class="metric-icon">◈</span><div><small>Models online</small><strong id="model-count">—</strong><em id="capacity">Checking capacity</em></div></article>
-        </div>
-
-        <div class="two-column">
-          <section class="panel">
-            <div class="section-head"><div><p class="eyebrow">QUICK START</p><h2>Start from a workflow</h2></div><span class="muted">Reusable templates</span></div>
-            <div id="template-grid" class="template-grid"></div>
+            <div id="chat-messages" class="chat-messages" aria-live="polite">
+              <div class="chat-welcome">
+                <div class="welcome-symbol" aria-hidden="true">✦</div>
+                <strong>What would you like to work on?</strong>
+                <span>Start with a task or choose an example.</span>
+                <div class="starter-actions">
+                  <button type="button" class="starter-button" data-prompt="Calculate 1250 * 0.18 and explain the result. Use the calculator tool."><b>Calculate a result</b><small>Run a deterministic calculation</small></button>
+                  <button type="button" class="starter-button" id="starter-data"><b>Analyze a dataset</b><small>Explore data and train a baseline</small></button>
+                  <button type="button" class="starter-button" data-prompt="Summarize the main findings in my workspace documents and cite the sources."><b>Understand documents</b><small>Use uploaded workspace context</small></button>
+                </div>
+              </div>
+            </div>
+            <div class="composer">
+              <label class="visually-hidden" for="task-input">Your task</label>
+              <textarea id="task-input" maxlength="20000" placeholder="Type your question or task…"></textarea>
+              <div class="command-footer">
+                <div class="context-wrap">
+                  <button id="chat-attach-btn" type="button" class="ghost">＋ Add file</button>
+                  <details class="composer-options"><summary>Options</summary><div class="composer-options-fields"><label for="context-input">Context or constraints</label><input id="context-input" maxlength="5000" placeholder="Optional context…"><label for="risk-input">Risk level</label><select id="risk-input"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></details>
+                </div>
+                <button id="execute-btn" class="primary"><span>Send</span><b aria-hidden="true">↑</b></button>
+              </div>
+            </div>
+            <p id="task-error" class="error" role="alert"></p>
           </section>
-          <section class="panel">
-            <div class="section-head"><div><p class="eyebrow">INTELLIGENCE</p><h2>Models & capabilities</h2></div><span class="live-badge">LIVE</span></div>
-            <div id="model-grid" class="model-grid"></div><div id="capability-list" class="capability-list"></div>
-          </section>
+          <aside class="panel activity-panel" id="activity-panel" aria-label="Execution activity">
+            <div class="activity-heading"><div><h2>Execution activity</h2><p>Real tool calls and backend code.</p></div><span id="activity-status" class="activity-status" data-status="idle" role="status">Idle</span></div>
+            <div id="activity-task" class="activity-task" hidden></div>
+            <div id="activity-list" class="activity-list" aria-live="polite"><div class="activity-empty"><span aria-hidden="true">⌁</span><b>No task running</b><p>Send a message to see execution events here. Code appears when a local tool runs.</p></div></div>
+            <div id="activity-code" class="activity-code" hidden>
+              <div class="code-header"><b id="activity-tool-name">Tool invocation</b><button type="button" class="ghost" id="activity-copy-call">Copy call</button></div>
+              <pre id="activity-call"></pre>
+              <p id="activity-input-note" class="muted" hidden>Private or bulky inputs are omitted.</p>
+              <details id="activity-source-details" hidden><summary>View Python implementation</summary><pre id="activity-source"></pre></details>
+            </div>
+            <button type="button" class="ghost" id="activity-open-result" hidden>Open result &amp; artifact</button>
+          </aside>
         </div>
       </section>
 
       <section id="workspace" class="view-section">
-        <div class="page-intro"><p class="eyebrow">WORKSPACE</p><h2>Context that travels with the work.</h2><p>Files and memory give agents the context they need without repeating yourself.</p></div>
+        <div class="page-intro"><h2>Workspace</h2><p>Upload datasets and documents used by AI Chat and Data Lab.</p></div>
         <div class="two-column">
           <section class="panel"><div class="section-head"><div><h2>Files</h2><span id="workspace-status" class="muted">Select a workspace.</span></div><label class="upload" title="Select a workspace before uploading"><input id="file-input" type="file" accept=".csv,.json,.parquet,.txt,.md,.pdf,.doc,.docx"><span>＋ Upload</span></label></div><div id="file-list" class="file-list"></div></section>
           <section class="panel"><div class="section-head"><div><h2>Memory</h2><span class="muted">Persistent workspace context</span></div></div><div class="stack-form"><div class="input-row"><input id="memory-input" maxlength="5000" placeholder="Save a useful fact or preference…"><button id="save-memory-btn" class="ghost">Remember</button></div><div class="input-row"><input id="memory-query" maxlength="5000" placeholder="Recall relevant context…"><button id="recall-btn" class="ghost">Recall</button></div></div><div id="memory-list" class="memory-list"></div></section>
@@ -167,9 +180,9 @@
       </section>
 
       <section id="workflows" class="view-section"><div class="section-head"><div><span class="eyebrow">ORCHESTRATION</span><h2>Workflow Control Center</h2><p>Build, operate, recover, and inspect durable multi-step workflows.</p></div><button class="ghost" id="workflow-refresh">Refresh</button></div><section class="control-grid workflow-metrics"><article><small>Total workflows</small><strong id="workflow-metric-total">—</strong><span id="workflow-metric-active">— active</span></article><article><small>Completed</small><strong id="workflow-metric-completed">—</strong><span id="workflow-metric-completion-rate">—</span></article><article><small>Failed</small><strong id="workflow-metric-failed">—</strong><span id="workflow-metric-failure-rate">—</span></article><article><small>Running steps</small><strong id="workflow-metric-running">—</strong><span id="workflow-metric-retry">— failed steps</span></article></section><div class="workflow-grid"><article class="panel"><div class="panel-head"><h3>Templates</h3></div><div id="workflow-templates" class="template-grid"></div></article><article class="panel"><div class="panel-head"><h3>Active workflows</h3><span id="workflow-summary" class="muted">Loading…</span></div><div id="workflow-list" class="job-list"></div></article></div></section><section id="jobs" class="view-section">
-        <div class="page-intro"><p class="eyebrow">JOB CENTER</p><h2>Durable work that survives the request.</h2><p>Queue long-running goals, watch their lifecycle, recover failures, and reopen the artifacts they produce.</p></div>
+        <div class="page-intro"><h2>Run History</h2><p>Reopen tasks, inspect execution activity, and recover failed jobs.</p></div>
         <section class="panel">
-          <div class="section-head"><div><h2>Workflow jobs</h2><span id="job-summary" class="muted">Loading durable queue…</span></div><div class="run-actions"><button id="jobs-refresh" class="ghost">Refresh</button></div></div>
+          <div class="section-head"><div><h2>Recent tasks</h2><span id="job-summary" class="muted">Loading durable queue…</span></div><div class="run-actions"><button id="jobs-refresh" class="ghost">Refresh</button></div></div>
           <div id="job-list" class="job-list"><div class="empty">No durable jobs yet.</div></div>
         </section>
       </section>
@@ -237,10 +250,10 @@
         <div id="platform-specialists" class="job-list"><div class="empty">Loading platform capabilities…</div></div></section>
       </section>
       <section id="settings" class="view-section">
-        <div class="page-intro"><p class="eyebrow">SETTINGS</p><h2>Make NEXUS yours.</h2><p>Connect your AI provider, choose the appearance, and keep the setup simple. Your API key is never displayed back in full.</p></div>
+        <div class="page-intro"><h2>Settings</h2><p>Manage your model provider and appearance.</p></div>
         <div class="settings-grid">
           <section class="panel settings-hero">
-            <div class="settings-title"><div class="settings-provider-icon">✦</div><div><p class="eyebrow">AI PROVIDER</p><h2>Connect an API key</h2><p>For this local installation, the safest simple option is to configure your own provider key here. NEXUS keeps it in the local runtime memory and never sends it to the browser after saving.</p></div></div>
+            <div class="settings-title"><div class="settings-provider-icon">✦</div><div><p class="eyebrow">AI PROVIDER</p><h2>Connect an API key</h2><p>For this local installation, the safest simple option is to configure your own provider key here. NEXUS stores it encrypted in the local runtime and returns only a masked key.</p></div></div>
             <div class="provider-status" id="provider-status-card"><span class="provider-dot" id="provider-dot"></span><div><b id="provider-status-title">Checking connection…</b><small id="provider-status-detail">Checking configured providers.</small></div></div>
             <div class="provider-form">
               <label><span>Provider</span><select id="provider-select"><option value="">Select provider</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="groq">Groq</option><option value="nemotron">NVIDIA Nemotron</option><option value="gemini">Google Gemini</option></select></label>
@@ -280,14 +293,35 @@
           <div class="control-sections"><div><p class="eyebrow">DEPLOYMENT</p><div id="control-deployment" class="data-card"></div></div><div><p class="eyebrow">AUDIT INTEGRITY</p><div id="control-audit" class="data-card"></div></div></div>
           <div><p class="eyebrow">EXECUTION TIMELINE</p><div id="control-timeline" class="timeline"></div></div>
         </section>
+        <details class="panel diagnostics-panel"><summary>More runtime diagnostics</summary>
+        <div class="metric-grid">
+          <article class="metric-card"><span class="metric-icon">↯</span><div><small>Active executions</small><strong id="active-runs">—</strong><em id="active-detail">Live</em></div></article>
+          <article class="metric-card"><span class="metric-icon">✓</span><div><small>Completed</small><strong id="completed-runs">—</strong><em>Verified runs</em></div></article>
+          <article class="metric-card"><span class="metric-icon">!</span><div><small>Needs attention</small><strong id="failed-runs">—</strong><em>Failed / review</em></div></article>
+          <article class="metric-card"><span class="metric-icon">◈</span><div><small>Models online</small><strong id="model-count">—</strong><em id="capacity">Checking capacity</em></div></article>
+        </div>
+
+        <div class="two-column">
+          <section class="panel">
+            <div class="section-head"><div><p class="eyebrow">QUICK START</p><h2>Start from a workflow</h2></div><span class="muted">Reusable templates</span></div>
+            <div id="template-grid" class="template-grid"></div>
+          </section>
+          <section class="panel">
+            <div class="section-head"><div><p class="eyebrow">INTELLIGENCE</p><h2>Models & capabilities</h2></div><span class="live-badge">LIVE</span></div>
+            <div id="model-grid" class="model-grid"></div><div id="capability-list" class="capability-list"></div>
+          </section>
+        </div>
+
+        </details>
       </section>
     <section id="data-lab" class="view-section">
-  <div class="page-intro"><p class="eyebrow">DATA AUTOPILOT · EVIDENCE LAB</p><h2>Turn a raw dataset into a defensible data-science brief.</h2><p>NEXUS profiles the data, measures quality, applies conservative cleaning, infers the problem type, surfaces relationships, and can benchmark a transparent baseline model.</p></div>
+  <div class="page-intro"><h2>Data Lab</h2><p>Profile a dataset, explore its quality and relationships, and train a baseline model.</p></div>
   <section class="panel data-autopilot-hero"><div class="data-lab-controls">
     <div><label class="mini-label" for="data-lab-dataset">DATASET</label><select id="data-lab-dataset" aria-label="Dataset for Data Autopilot"><option value="">Select a workspace dataset</option></select></div>
     <div><label class="mini-label" for="data-lab-target">TARGET · OPTIONAL</label><select id="data-lab-target" aria-label="Target column"><option value="">No supervised target</option></select></div>
     <button id="data-autopilot-run" class="primary">Run Data Autopilot →</button>
   </div><div id="data-lab-status" class="data-lab-status" role="status" aria-live="polite">Select a CSV, JSON, or Parquet dataset from the active workspace.</div></section>
+  <details id="data-lab-execution" class="panel data-lab-execution" hidden><summary><b>Backend execution</b><span id="data-lab-execution-status" class="muted"></span></summary><div id="data-lab-code-list" class="data-lab-code-list"></div></details>
   <div id="data-lab-results" class="data-lab-results" hidden>
     <div class="metric-grid data-lab-metrics">
       <article class="metric-card"><span class="metric-icon">▦</span><div><small>Rows</small><strong id="dl-rows">—</strong><em id="dl-shape">—</em></div></article>
@@ -306,7 +340,7 @@
     <section class="panel"><div class="section-head"><div><p class="eyebrow">NEXT EXPERIMENTS</p><h2>Recommended next moves</h2></div><span class="muted">Generated from measured evidence</span></div><div id="dl-recommendations" class="recommendation-grid"></div></section>
   </div>
 </section></main>
-    <footer><span>NEXUS AI</span><span>Understand · Plan · Route · Execute · Observe · Verify · Deliver</span><span>Production control surface</span></footer>
+    <footer><span>NEXUS AI</span><span>Local workbench</span></footer>
   </div>
 </div>
 
